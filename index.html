@@ -410,77 +410,89 @@ function introBase(){const o=$('intro'),c=$('ic'),x=c.getContext('2d'),d=deviceP
 function introBg(x,w,h,C,now){const g=x.createRadialGradient(w/2,h*.48,10,w/2,h*.48,Math.max(w,h)*.8);g.addColorStop(0,C.bg[0]);g.addColorStop(1,C.bg[1]);x.fillStyle=g;x.fillRect(0,0,w,h);
   stars.forEach(s=>{x.globalAlpha=.25+.3*Math.sin(now/1500+s.p);x.fillStyle='#cfc2ff';x.beginPath();x.arc(s.x*w,s.y*h,s.r,0,7);x.fill()});x.globalAlpha=1}
 function txt(x,t,X,Y,sz,col,a=1,ls=0,it=0){x.save();x.globalAlpha=a;x.fillStyle=col;x.font=`${it?'italic ':''}${sz}px Georgia`;x.textAlign='center';if(ls)x.letterSpacing=ls+'px';x.fillText(t,X,Y);x.restore()}
-// ===== Intro kręgu / Opus — wg referencji layout/AZOTHRA_anima_el.mp4 =====
-// element wlatuje od dołu → nazwa litera po litrze → bliźniak wpada spoza ekranu → błysk, pierścień z iskrami, nowy element bieleje i wraca do koloru → … → trofeum opada, maleje, wznosi się i rośnie
-const easeO=t=>1-Math.pow(1-t,3),easeI=t=>t*t*t,cl=v=>Math.max(0,Math.min(1,v));
+// ===== Intro kręgu / Opus — ruch zmierzony z referencji layout/AZOTHRA_anima_el.mp4 (śledzenie klatek, 30 fps) =====
+// bliźniak leci po prostej ze stałą prędkością (rosnącą z każdym krokiem), wchodzi w element; zlany element dostaje pęd w kierunku lotu bliźniaka,
+// wyhamowuje (~0,33 s) i wraca sprężyście na miejsce (~0,6 s). Błysk, fala i iskry są unoszone tym samym pędem.
+const easeO=t=>1-Math.pow(1-t,3),easeIO=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,cl=v=>Math.max(0,Math.min(1,v));
 function nameFx(x,str,X,Y,sz,ls,t,tIn,tOut,col='#fff'){if(t<tIn)return;x.save();x.font=`${sz}px Georgia`;x.fillStyle=col;x.textAlign='left';
   const ws=[...str].map(c=>x.measureText(c).width),W=ws.reduce((a,b)=>a+b,0)+ls*(ws.length-1);let px=X-W/2;
   [...str].forEach((c,i)=>{const a=cl((t-tIn-i*55)/200)*(tOut==null?1:1-cl((t-tOut-i*45)/170));if(a>0){x.globalAlpha=a;x.fillText(c,px,Y)}px+=ws[i]+ls});x.restore()}
-function flashFx(x,X,Y,r,q,now,seed){if(q<0||q>1)return;x.save();
-  const b=x.createRadialGradient(X,Y,0,X,Y,r*2.1);b.addColorStop(0,`rgba(255,255,255,${.95*(1-q)})`);b.addColorStop(.45,`rgba(255,250,240,${.35*(1-q)})`);b.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=b;x.beginPath();x.arc(X,Y,r*2.1,0,7);x.fill();
-  const R=r*(1.35+1.1*easeO(q)),a=Math.pow(1-q,1.6)*.6;x.strokeStyle=`rgba(255,255,255,${a})`;x.lineWidth=1.2;x.beginPath();x.arc(X,Y,R,0,7);x.stroke();
-  x.lineWidth=1.5;for(let i=0;i<5;i++){const an=seed+i*2*Math.PI/5+(i%2?.35:0)+q*.9,r0=R*(.88+.04*(i%2)),r1=R*(1.06+.05*(i%3));x.beginPath();x.moveTo(X+Math.cos(an)*r0,Y+Math.sin(an)*r0);x.lineTo(X+Math.cos(an)*r1,Y+Math.sin(an)*r1);x.stroke()}
-  for(let i=0;i<12;i++){const an=seed*3+i*2.39,d=r*(1.1+2.2*easeO(q)*(.6+.4*((i*7)%5)/4));x.fillStyle=`rgba(255,255,255,${(1-q)*.8})`;x.beginPath();x.arc(X+Math.cos(an)*d,Y+Math.sin(an)*d,1.1,0,7);x.fill()}x.restore()}
 function whiteFx(x,X,Y,r,w){if(w<=0)return;x.save();x.globalAlpha=w;const g=x.createRadialGradient(X,Y,0,X,Y,r*1.05);g.addColorStop(0,'#fff');g.addColorStop(.8,'#fff');g.addColorStop(1,'rgba(255,255,255,.6)');x.fillStyle=g;x.beginPath();x.arc(X,Y,r*1.02,0,7);x.fill();x.restore()}
 function vName(k){if(!VOX||!AC)return;if(AC.state==='suspended')AC.resume();loadV(VOICE+'/name_'+k).then(b=>{if(!b)return;const s=AC.createBufferSource();s.buffer=b;s.connect(AC.destination);s.start()})}
 const vKey=n=>String(n).toLowerCase().replace(/[^a-z]+/g,'_');
-// kierunki wlotu bliźniaka (kąt, z którego nadlatuje) — jak w referencji: prawo, lewo, dół-lewo, dół-prawo, góra-prawo, góra
-const INDIRS=[-.25,Math.PI+.1,Math.PI*.78,Math.PI*.22,-Math.PI*.3,-Math.PI*.62];
+let rs=1;const rnd=()=>(rs=(rs*16807)%2147483647)/2147483647;
+// Zderzenie: iskry i drobiny z punktu styku, z pędem w kierunku lotu bliźniaka (dx,dy) i rozbryzgiem na boki; opór powietrza
+function burst(X,Y,dx,dy,v,r,seed){rs=seed*7919+1;const P=[],n=Math.atan2(dy,dx);
+  for(let i=0;i<26;i++){const spark=i<10,side=rnd()<.5?-1:1,a=n+side*(spark?.35+rnd()*1.15:rnd()*1.6)+(rnd()<.15?Math.PI:0),sp=(spark?.55+rnd()*.6:.25+rnd()*.5)*(v*.55+r*6);
+    P.push({x:X,y:Y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:spark?.45+rnd()*.35:.7+rnd()*.6,sz:spark?r*(.18+rnd()*.14):.9+rnd()*1.1,spark})}return P}
+function drawBurst(x,P,dt){// dt w s od zderzenia; ruch z wykładniczym hamowaniem (k=4,5/s)
+  const k=4.5,f=(1-Math.exp(-k*dt))/k;x.save();x.lineCap='round';
+  P.forEach(p=>{const q=dt/p.life;if(q>=1)return;const X=p.x+p.vx*f,Y=p.y+p.vy*f,e=Math.exp(-k*dt),vx=p.vx*e,vy=p.vy*e,sp=Math.hypot(vx,vy)||1,a=(1-q)*(p.spark?.9:.7);
+    if(p.spark){const L=Math.min(p.sz*1.6,sp*.045+1.5);x.strokeStyle=`rgba(255,250,235,${a})`;x.lineWidth=1.3;x.beginPath();x.moveTo(X,Y);x.lineTo(X-vx/sp*L,Y-vy/sp*L);x.stroke()}
+    else{x.fillStyle=`rgba(255,255,255,${a})`;x.beginPath();x.arc(X,Y,p.sz,0,7);x.fill()}});x.restore()}
+// Fala uderzeniowa: centrum unoszone pędem, lekko spłaszczona wzdłuż kierunku ruchu
+function waveFx(x,X,Y,r,q,ang){if(q<0||q>=1)return;x.save();x.translate(X,Y);x.rotate(ang);const R=r*(1.3+1.3*easeO(q)),a=Math.pow(1-q,1.7)*.55;
+  x.strokeStyle=`rgba(255,255,255,${a})`;x.lineWidth=1.2;x.beginPath();x.ellipse(0,0,R*(1+.18*(1-q)),R*(1-.12*(1-q)),0,0,7);x.stroke();
+  x.lineWidth=1.5;[-.5,-.15,.25,.6,2.4].forEach((t,i)=>{const rr=R*(1+.18*(1-q)*Math.cos(t)**2),d0=rr*.9,d1=rr*(1.08+.06*(i%2))+R*.15*q;x.beginPath();x.moveTo(Math.cos(t)*d0,Math.sin(t)*d0*.95);x.lineTo(Math.cos(t)*d1,Math.sin(t)*d1*.95);x.stroke()});x.restore()}
+function glowFx(x,X,Y,r,q){if(q<0||q>=1)return;const R=r*(1.45+.9*easeO(q)),a=Math.pow(1-q,1.2)*.85;x.save();
+  const b=x.createRadialGradient(X,Y,0,X,Y,R);b.addColorStop(0,`rgba(255,255,255,${.95*a})`);b.addColorStop(.5,`rgba(255,250,240,${.38*a})`);b.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=b;x.beginPath();x.arc(X,Y,R,0,7);x.fill();x.restore()}
+// Plan referencji (W=360): czasy zlania [s], kierunek, z którego nadlatuje bliźniak [°], prędkość [W/s]
+const IM=[[2.17,-22.5,1.25],[3.33,191,1.28],[4.50,125,2.13],[5.62,41,3.23],[6.83,-45,3.46],[7.98,-103,5.42]];
 function playIntro(ci){return new Promise(res=>{const{o,x,w,h}=introBase(),C=CIRC[ci];$('skip').style.display='block';$('finB').style.display='none';
-  const t0=performance.now(),r=Math.min(w*.079,48),cx=w/2,cy=h*.56,NY=h*.73,F=k=>2200+k*1160,TF=F(5),END=12000;let done=false;const hit={};
-  const fin=()=>{if(done)return;done=true;o.style.display='none';res()};$('skip').onclick=fin;
-  const once=(k,fn)=>{if(!hit[k]){hit[k]=1;fn()}};
-  // pozycja elementu głównego: drobny dryf po każdym połączeniu w stronę pędu bliźniaka
-  const pos=[[0,0]];for(let k=0;k<6;k++){const a=INDIRS[k]+Math.PI,p=pos[k];pos.push([Math.max(-r,Math.min(r,p[0]+Math.cos(a)*r*.35)),Math.max(-r*.6,Math.min(r*.6,p[1]+Math.sin(a)*r*.25))])}
-  const P=(k,t)=>{const q=k?easeO(cl((t-F(k-1))/900)):1,a=pos[k-1]||pos[0],b=pos[k];return[cx+a[0]+(b[0]-a[0])*q,cy+a[1]+(b[1]-a[1])*q]};
+  const t0=performance.now(),r=Math.min(w*.0806,48),S=r/29,HX=w*.4986,HY=h*.5656,NY=h*.73,END=12000;let done=false;const hit={},BU=[];
+  const fin=()=>{if(done)return;done=true;o.style.display='none';res()};$('skip').onclick=fin;const once=(k,fn)=>{if(!hit[k]){hit[k]=1;fn()}};
+  const M=IM.map(([tm,deg,vw],k)=>{const a=deg*Math.PI/180,v=vw*w;return{tm:tm*1000,ox:Math.cos(a),oy:Math.sin(a),v,push:.07*v*(k===5?1:1)}});
+  // przesunięcie elementu głównego od pozycji domowej w chwili t [ms]
+  function off(t){let dx=0,dy=0;
+    if(t<1000){const q=easeO(cl((t-170)/830));dx=(186-179.5)*S*(1-q)+2*S*q;dy=(692-441)*S*(1-q)-9*S*q}
+    else if(t<M[0].tm)dy=-9*S*(1-easeIO(cl((t-1000)/600)));
+    for(let k=0;k<5;k++){const m=M[k],d=(t-m.tm)/1000;if(d<0)continue;const pk=k===3?.38:.33,P=m.push*(d<pk?easeO(d/pk):1-easeIO(cl((d-pk)/.6)));dx-=m.ox*P;dy-=m.oy*P}
+    return[dx,dy]}
   function f(now){if(done)return;const t=now-t0;introBg(x,w,h,C,now);
     const ta=Math.min(1,t/600);txt(x,'CIRCLE '+C.id,w/2,h*.145,12,'#f3d79a',ta*.8,5);txt(x,C.name,w/2,h*.18+6,32,'#f3d79a',ta,9);txt(x,C.sub,w/2,h*.22,13,'#d9ccff',ta*.75,0,1);
-    if(t<F(0)-80){// 1. element: wlot od dołu, wyhamowanie
-      const q=easeO(cl((t-300)/700));if(t>300){const Y=h+r*1.5+(cy-h-r*1.5)*q,X=cx-r*.9*(1-q);drawEl(x,X,Y,r,1,1,now,ci)}
-      once('n1',()=>{});if(t>1150)once('v1',()=>vName(vKey(nm(1,ci))))}
-    let k=0;while(k<6&&t>=F(k)-80)k++;// k = liczba dokonanych połączeń
-    if(t>=F(0)-480&&t<TF-80){// bliźniak w locie
-      const j=CIRC.length&&(()=>{for(let i=0;i<6;i++)if(t>=F(i)-480&&t<F(i)-80)return i;return -1})();
-      const lvNow=Math.max(1,k+(t<F(0)-80?0:1)),[mx,my]=k?P(k,t):[cx,cy];
-      if(k>=1||t>=F(0)-80)drawEl(x,mx,my,r,k+1,1,now,ci);
-      if(j>=0){const q=easeO(cl((t-(F(j)-480))/400)),a=INDIRS[j],D=Math.hypot(w,h)*.62,[tx,ty]=j?P(j,F(j)):[cx,cy];
-        const sx=tx+Math.cos(a)*D,sy=ty+Math.sin(a)*D,ex=tx+Math.cos(a)*r*.95,ey=ty+Math.sin(a)*r*.95;drawEl(x,sx+(ex-sx)*q,sy+(ey-sy)*q,r,j+1,1,now,ci)}
-      else if(!k&&t<F(0)-80){} }
-    // efekty połączeń
-    for(let i=0;i<6;i++){const tq=(t-F(i))/800;if(tq>=-.05&&tq<1){const[X,Y]=i?P(i+1,t):P(1,t);
-      once('f'+i,()=>{tone(196*Math.pow(2,(i+2)/5),.5,.06);if(i<5)setTimeout(()=>vName(vKey(nm(i+2,ci))),160)});
-      if(i<5){whiteFx(x,X,Y,r*(1+.12*Math.sin(cl(tq*2)*Math.PI)),1-cl((tq-.08)/.6));flashFx(x,X,Y,r,cl(tq),now,i*1.7)}}}
-    // trofeum: błysk, opadanie i kurczenie, wzniesienie i wzrost
-    if(t>=TF-80){const[X0,Y0]=P(5,TF),q1=cl((t-TF)/900),q2=easeO(cl((t-TF-900)/750));
-      const X=X0+(cx-X0)*q2,Y=Y0+h*.09*easeO(q1)*(1-q2)+(cy-Y0)*q2,R=r*(1+.12*Math.sin(cl(q1*3)*Math.PI))*(1-.32*easeO(q1))*(1-q2)+r*2.1*q2;
-      if(q2>0){x.save();const g=x.createRadialGradient(X,Y,R*.8,X,Y,R*1.9);g.addColorStop(0,'rgba(190,175,255,.35)');g.addColorStop(1,'rgba(0,0,0,0)');x.globalAlpha=q2;x.fillStyle=g;x.beginPath();x.arc(X,Y,R*1.9,0,7);x.fill();x.restore()}
-      drawEl(x,X,Y,R,7,1,now,ci);whiteFx(x,X,Y,R,1-cl((t-TF)/700));flashFx(x,X,Y,r*1.1,cl((t-TF)/1000),now,9.1);
-      once('tr',()=>{tone(130.8,1.6,.07);tone(196,1.6,.05)});if(t>TF+1100)once('vt',()=>{tone(261.6,1.8,.05);vName(vKey(nm(7,ci)))})}
-    // nazwy: litera po literze, stara gaśnie od lewej
-    for(let lv=1;lv<=7;lv++){const tin=lv===1?1150:lv===7?TF+1100:F(lv-2)+330,tout=lv===7?null:lv===1?F(0)+180:F(lv-1)+180;
-      nameFx(x,nm(lv,ci),w/2,lv===7?NY+4:NY,lv===7?24:19,lv===7?5:2.5,t,tin,tout)}
+    let k=0;while(k<6&&t>=M[k].tm)k++;const lv=k+1;
+    // bliźniak: prosta, stała prędkość, wchodzi w element aż do pokrycia środków
+    if(k<6){const m=M[k],d=(m.tm-t)/1000,dist=m.v*d;if(dist<Math.hypot(w,h)){const[ox0,oy0]=off(t);drawEl(x,HX+ox0+m.ox*dist,HY+oy0+m.oy*dist,r,lv,1,now,ci)}
+      if(dist<2*r)once('hit'+k,()=>{const[a0,b0]=off(t);BU.push({t:t,P:burst(HX+a0+m.ox*r,HY+b0+m.oy*r,-m.ox,-m.oy,m.v,r,k+1+ci*10)})})}
+    if(k<6){// element główny (przed trofeum)
+      const[dx,dy]=off(t);if(t>170){const pk=k?cl((t-M[k-1].tm)/550):1,sc=k?1+.45*(1-easeIO(pk)):1,X=HX+dx,Y=HY+dy;
+        drawEl(x,X,Y,r*sc,lv,1,now,ci);if(k){const m=M[k-1],q=(t-m.tm)/1000;whiteFx(x,X,Y,r*sc,1-cl((q-.02)/.28));glowFx(x,X,Y,r,q/.5);const[ix,iy]=off(m.tm);waveFx(x,HX+ix+(X-HX-ix)*.6,HY+iy+(Y-HY-iy)*.6,r,q/.7,Math.atan2(-m.oy,-m.ox))}}}
+    else{// trofeum: błysk z pędem w dół, potem mały kamień wznosi się z przeskokiem i rośnie
+      const m=M[5],d=(t-m.tm)/1000,pdx=-m.ox*m.push*1.0,pdy=-m.oy*m.push*1.0;let X,Y,sc;
+      if(d<.65){const q=easeO(d/.65);X=HX+pdx*q;Y=HY+pdy*q;sc=1.45-.83*easeIO(cl(d/.65))}
+      else{const q1=cl((d-.72)/.95),q2=cl((d-1.67)/1.2),up=-41*S,lift=easeIO(q1),set=easeIO(q2);
+        X=HX+pdx*(1-lift)+(-9*S)*lift*(1-set)+4*S*set;Y=HY+pdy*(1-lift)+up*lift*(1-set)+2*S*set;sc=.62+(2.05-.62)*easeO(cl((d-.65)/1.7))}
+      const R=r*sc;if(d>.65){x.save();const g=x.createRadialGradient(X,Y,R*.8,X,Y,R*1.9);g.addColorStop(0,'rgba(190,175,255,.35)');g.addColorStop(1,'rgba(0,0,0,0)');x.globalAlpha=cl((d-.65)/.6);x.fillStyle=g;x.beginPath();x.arc(X,Y,R*1.9,0,7);x.fill();x.restore()}
+      drawEl(x,X,Y,R,7,1,now,ci);whiteFx(x,X,Y,R,1-cl((d-.06)/.55));glowFx(x,X,Y,r*1.15,d/.35);{const[ix,iy]=off(m.tm);waveFx(x,HX+ix+(X-HX-ix)*.6,HY+iy+(Y-HY-iy)*.6,r*1.1,d/.9,Math.atan2(-m.oy,-m.ox))}
+      once('tr',()=>{tone(130.8,1.6,.07);tone(196,1.6,.05)});if(t>9300)once('vt',()=>{tone(261.6,1.8,.05);vName(vKey(nm(7,ci)))})}
+    BU.forEach(b=>drawBurst(x,b.P,(t-b.t)/1000));
+    for(let i=0;i<5;i++)if(t>=M[i].tm)once('f'+i,()=>{tone(196*Math.pow(2,(i+2)/5),.5,.06)});
+    // nazwy: litera po literze; stara gaśnie od lewej (+0,18 s po zlaniu), nowa od +0,45 s
+    for(let L=1;L<=7;L++){const tin=L===1?1370:L===7?9300:M[L-2].tm+450,tout=L===7?null:M[L-1].tm+180;
+      if(t>=tin)once('v'+L,()=>vName(vKey(nm(L,ci))));nameFx(x,nm(L,ci),w/2,L===7?NY+4:NY,L===7?24:19,L===7?5:2.5,t,tin,tout)}
     if(t>END)return fin();requestAnimationFrame(f)}
   requestAnimationFrame(f)})}
 // Ostateczne Dzieło: trzy kamienie wlatują po kolei na wierzchołki Atanoru, potem zlewają się w Lapis Philosophorum
 function playOpusIntro(){return new Promise(res=>{const{o,x,w,h}=introBase(),C={bg:['#2a1e08','#060402']};$('skip').style.display='block';$('finB').style.display='none';
-  const t0=performance.now(),r=Math.min(w*.079,48),cx=w/2,cy=h*.5,R0=r*2.1,NY=h*.73,A=[1400,2600,3800],M=5200,END=11500;let done=false;const hit={};
+  const t0=performance.now(),r=Math.min(w*.0806,48),cx=w/2,cy=h*.5,R0=r*2.1,NY=h*.73,A=[1400,2600,3800],M=5200,END=11500;let done=false;const hit={},BU=[];
   const fin=()=>{if(done)return;done=true;o.style.display='none';res()};$('skip').onclick=fin;const once=(k,fn)=>{if(!hit[k]){hit[k]=1;fn()}};
   const V=[0,1,2].map(i=>{const a=-Math.PI/2+i*2*Math.PI/3;return[cx+Math.cos(a)*R0,cy+Math.sin(a)*R0]}),FROM=[Math.PI*.5,-.2,Math.PI+.2];
   function f(now){if(done)return;const t=now-t0;introBg(x,w,h,C,now);const ta=Math.min(1,t/700);
     txt(x,'THE FINAL WORK',w/2,h*.145,12,'#f3d79a',ta*.8,5);txt(x,'MAGNUM OPUS',w/2,h*.18+6,30,'#f3d79a',ta,8);txt(x,'body · soul · spirit',w/2,h*.22,13,'#d9ccff',ta*.75,0,1);
     const pu=.5+.5*Math.sin(now/260);if(t<M+200){x.save();x.globalAlpha=(.25+.35*pu)*cl(t/900)*(1-cl((t-M)/200));x.strokeStyle='#ffd25a';x.lineWidth=2;x.beginPath();V.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();x.stroke();x.restore()}
-    const mq=easeI(cl((t-M+500)/500));
+    const mq=Math.pow(cl((t-M+500)/500),2);if(t>=M-60)once('b',()=>{for(let i=0;i<3;i++){const[vx,vy]=V[i],a=Math.atan2(cy-vy,cx-vx);BU.push({t,P:burst(cx-Math.cos(a)*r*.6,cy-Math.sin(a)*r*.6,Math.cos(a),Math.sin(a),w*2.4,r,40+i)})}});
     if(t<M+60)for(let i=0;i<3;i++){if(t<A[i]-700)continue;const q=easeO(cl((t-A[i]+700)/700)),a=FROM[i],D=Math.hypot(w,h)*.6,[vx,vy]=V[i];
       let X=vx+Math.cos(a)*D*(1-q),Y=vy+Math.sin(a)*D*(1-q);X+=(cx-X)*mq;Y+=(cy-Y)*mq;drawEl(x,X,Y,r*(1-.2*mq),REBIS,1,now,i);
       if(t>A[i])once('v'+i,()=>{tone(392*[1,1.26,1.5][i],.5,.05);vName(vKey(REB[i][0]))})}
     for(let i=0;i<3;i++)nameFx(x,REB[i][0],w/2,NY,19,2.5,t,A[i]+100,i<2?A[i+1]-250:M-350);
     if(t>=M-60){const q2=easeO(cl((t-M-900)/750)),R=r*(.7+.1*Math.sin(cl((t-M)/400)*Math.PI))*(1-q2)+r*2.1*q2;
       if(q2>0){x.save();const g=x.createRadialGradient(cx,cy,R*.8,cx,cy,R*1.9);g.addColorStop(0,'rgba(255,215,120,.4)');g.addColorStop(1,'rgba(0,0,0,0)');x.globalAlpha=q2;x.fillStyle=g;x.beginPath();x.arc(cx,cy,R*1.9,0,7);x.fill();x.restore()}
-      drawEl(x,cx,cy,R,99,1,now);whiteFx(x,cx,cy,R,1-cl((t-M)/800));flashFx(x,cx,cy,r*1.2,cl((t-M)/1100),now,4.2);
+      drawEl(x,cx,cy,R,99,1,now);whiteFx(x,cx,cy,R,1-cl((t-M)/800));glowFx(x,cx,cy,r*1.3,(t-M)/350);waveFx(x,cx,cy,r*1.2,(t-M)/900,0);
       once('m',()=>{tone(130.8,2,.08);tone(196,2,.06)});if(t>M+1100)once('vl',()=>{tone(261.6,1.8,.05);vName('lapis_philosophorum')});
       nameFx(x,AZOTH[0],w/2,NY+4,22,4,t,M+1100,null,'#ffe9a8');
       txt(x,'Bring Sal, Sulphur and Mercurius into the Athanor.',w/2,h*.82,14,'#fff',cl((t-M-2200)/600),1);
       txt(x,'Only twins of one circle unite · a circle bearing a stone turns one step.',w/2,h*.82+22,12,'#d9ccff',cl((t-M-2600)/600)*.8,0,1)}
+    BU.forEach(b=>drawBurst(x,b.P,(t-b.t)/1000));
     if(t>END)return fin();requestAnimationFrame(f)}
   requestAnimationFrame(f)})}
 let bT;function banner(t,s,dur=1600){const b=$('banner');b.innerHTML=t+(s?'<small>'+s+'</small>':'');b.style.opacity=1;clearTimeout(bT);bT=setTimeout(()=>b.style.opacity=0,dur)}
@@ -611,7 +623,7 @@ $('sNew').onclick=()=>{$('setM').style.display='none';if(over)reset();else if(!b
 $('again').onclick=reset;$('undo').onclick=()=>{undo();celebrate('undo')};$('ovUndo').onclick=()=>{undo();celebrate('over_undo')};
 $('cNo').onclick=()=>$('conf').style.display='none';$('cYes').onclick=()=>{$('conf').style.display='none';celebrate('restart');reset()};
 $('rank').onclick=showPath;$('ladder').onclick=showBook;$('bClose').onclick=()=>$('bookM').style.display='none';$('bPath').onclick=showPath;$('pBook').onclick=showBook;$('pClose').onclick=()=>$('pathM').style.display='none';
-const VER='0.20.0';
+const VER='0.20.1';
 addEventListener('resize',resize);
 {const TL=['S','M','L','XL','XXL'];
  function testUI(){$('tvm').className='g'+(VOICE==='m'?' on':'');$('tvf').className='g'+(VOICE==='f'?' on':'');
