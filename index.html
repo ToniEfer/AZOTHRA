@@ -418,7 +418,11 @@ function nameFx(x,str,X,Y,sz,ls,t,tIn,tOut,col='#fff'){if(t<tIn)return;x.save();
   const ws=[...str].map(c=>x.measureText(c).width),W=ws.reduce((a,b)=>a+b,0)+ls*(ws.length-1);let px=X-W/2;
   [...str].forEach((c,i)=>{const a=cl((t-tIn-i*55)/200)*(tOut==null?1:1-cl((t-tOut-i*45)/170));if(a>0){x.globalAlpha=a;x.fillText(c,px,Y)}px+=ws[i]+ls});x.restore()}
 function whiteFx(x,X,Y,r,w){if(w<=0)return;x.save();x.globalAlpha=w;const g=x.createRadialGradient(X,Y,0,X,Y,r*1.05);g.addColorStop(0,'#fff');g.addColorStop(.8,'#fff');g.addColorStop(1,'rgba(255,255,255,.6)');x.fillStyle=g;x.beginPath();x.arc(X,Y,r*1.02,0,7);x.fill();x.restore()}
-function vName(k){if(!VOX||!AC)return;if(AC.state==='suspended')AC.resume();loadV(VOICE+'/name_'+k).then(b=>{if(!b)return;const s=AC.createBufferSource();s.buffer=b;s.connect(AC.destination);s.start()})}
+let vCur=null;// nowa nazwa wycisza poprzednią (krótkie wyciszenie 0,12 s)
+function vName(k){if(!VOX||!AC)return;if(AC.state==='suspended')AC.resume();loadV(VOICE+'/name_'+k).then(b=>{if(!b)return;if(vCur){const{s:o,g:og}=vCur;og.gain.setTargetAtTime(0,AC.currentTime,.04);setTimeout(()=>{try{o.stop()}catch(e){}},200)}
+  const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;s.connect(g).connect(AC.destination);s.start();vCur={s,g}})}
+// wstępne ładowanie nazw przy starcie kręgu
+function preloadNames(ci){if(!AC)return;(ci==='opus'?[...REB.map(e=>e[0]),AZOTH[0]]:CIRC[ci].el.map(e=>e[0])).forEach(n=>loadV(VOICE+'/name_'+vKey(n)))}
 const vKey=n=>String(n).toLowerCase().replace(/[^a-z]+/g,'_');
 let rs=1;const rnd=()=>(rs=(rs*16807)%2147483647)/2147483647;
 // Zderzenie: iskry i drobiny z punktu styku, z pędem w kierunku lotu bliźniaka (dx,dy) i rozbryzgiem na boki; opór powietrza
@@ -438,7 +442,7 @@ function glowFx(x,X,Y,r,q){if(q<0||q>=1)return;const R=r*(1.45+.9*easeO(q)),a=Ma
   const b=x.createRadialGradient(X,Y,0,X,Y,R);b.addColorStop(0,`rgba(255,255,255,${.95*a})`);b.addColorStop(.5,`rgba(255,250,240,${.38*a})`);b.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=b;x.beginPath();x.arc(X,Y,R,0,7);x.fill();x.restore()}
 // Plan referencji (W=360): czasy zlania [s], kierunek, z którego nadlatuje bliźniak [°], prędkość [W/s]
 const IM=[[2.17,-22.5,1.25],[3.33,191,1.28],[4.50,125,2.13],[5.62,41,3.23],[6.83,-45,3.46],[7.98,-103,5.42]];
-function playIntro(ci){return new Promise(res=>{const{o,x,w,h}=introBase(),C=CIRC[ci];$('skip').style.display='block';$('finB').style.display='none';
+function playIntro(ci){return new Promise(res=>{const{o,x,w,h}=introBase(),C=CIRC[ci];preloadNames(ci);$('skip').style.display='block';$('finB').style.display='none';
   const t0=performance.now(),r=Math.min(w*.0806,48),S=r/29,HX=w*.4986,HY=h*.5656,NY=h*.73,END=12000;let done=false;const hit={},BU=[];
   const fin=()=>{if(done)return;done=true;o.style.display='none';res()};$('skip').onclick=fin;const once=(k,fn)=>{if(!hit[k]){hit[k]=1;fn()}};
   const M=IM.map(([tm,deg,vw],k)=>{const a=deg*Math.PI/180,v=vw*w;return{tm:tm*1000,ox:Math.cos(a),oy:Math.sin(a),v,push:.07*v*(k===5?1:1)}});
@@ -473,7 +477,7 @@ function playIntro(ci){return new Promise(res=>{const{o,x,w,h}=introBase(),C=CIR
     if(t>END)return fin();requestAnimationFrame(f)}
   requestAnimationFrame(f)})}
 // Ostateczne Dzieło: trzy kamienie wlatują po kolei na wierzchołki Atanoru, potem zlewają się w Lapis Philosophorum
-function playOpusIntro(){return new Promise(res=>{const{o,x,w,h}=introBase(),C={bg:['#2a1e08','#060402']};$('skip').style.display='block';$('finB').style.display='none';
+function playOpusIntro(){return new Promise(res=>{const{o,x,w,h}=introBase(),C={bg:['#2a1e08','#060402']};preloadNames('opus');$('skip').style.display='block';$('finB').style.display='none';
   const t0=performance.now(),r=Math.min(w*.0806,48),cx=w/2,cy=h*.5,R0=r*2.1,NY=h*.73,A=[1400,2600,3800],M=5200,END=11500;let done=false;const hit={},BU=[];
   const fin=()=>{if(done)return;done=true;o.style.display='none';res()};$('skip').onclick=fin;const once=(k,fn)=>{if(!hit[k]){hit[k]=1;fn()}};
   const V=[0,1,2].map(i=>{const a=-Math.PI/2+i*2*Math.PI/3;return[cx+Math.cos(a)*R0,cy+Math.sin(a)*R0]}),FROM=[Math.PI*.5,-.2,Math.PI+.2];
@@ -623,7 +627,7 @@ $('sNew').onclick=()=>{$('setM').style.display='none';if(over)reset();else if(!b
 $('again').onclick=reset;$('undo').onclick=()=>{undo();celebrate('undo')};$('ovUndo').onclick=()=>{undo();celebrate('over_undo')};
 $('cNo').onclick=()=>$('conf').style.display='none';$('cYes').onclick=()=>{$('conf').style.display='none';celebrate('restart');reset()};
 $('rank').onclick=showPath;$('ladder').onclick=showBook;$('bClose').onclick=()=>$('bookM').style.display='none';$('bPath').onclick=showPath;$('pBook').onclick=showBook;$('pClose').onclick=()=>$('pathM').style.display='none';
-const VER='0.20.1';
+const VER='0.21.0';
 addEventListener('resize',resize);
 {const TL=['S','M','L','XL','XXL'];
  function testUI(){$('tvm').className='g'+(VOICE==='m'?' on':'');$('tvf').className='g'+(VOICE==='f'?' on':'');
