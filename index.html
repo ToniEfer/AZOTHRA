@@ -410,57 +410,78 @@ function introBase(){const o=$('intro'),c=$('ic'),x=c.getContext('2d'),d=deviceP
 function introBg(x,w,h,C,now){const g=x.createRadialGradient(w/2,h*.48,10,w/2,h*.48,Math.max(w,h)*.8);g.addColorStop(0,C.bg[0]);g.addColorStop(1,C.bg[1]);x.fillStyle=g;x.fillRect(0,0,w,h);
   stars.forEach(s=>{x.globalAlpha=.25+.3*Math.sin(now/1500+s.p);x.fillStyle='#cfc2ff';x.beginPath();x.arc(s.x*w,s.y*h,s.r,0,7);x.fill()});x.globalAlpha=1}
 function txt(x,t,X,Y,sz,col,a=1,ls=0,it=0){x.save();x.globalAlpha=a;x.fillStyle=col;x.font=`${it?'italic ':''}${sz}px Georgia`;x.textAlign='center';if(ls)x.letterSpacing=ls+'px';x.fillText(t,X,Y);x.restore()}
+// ===== Intro kręgu / Opus — wg referencji layout/AZOTHRA_anima_el.mp4 =====
+// element wlatuje od dołu → nazwa litera po litrze → bliźniak wpada spoza ekranu → błysk, pierścień z iskrami, nowy element bieleje i wraca do koloru → … → trofeum opada, maleje, wznosi się i rośnie
+const easeO=t=>1-Math.pow(1-t,3),easeI=t=>t*t*t,cl=v=>Math.max(0,Math.min(1,v));
+function nameFx(x,str,X,Y,sz,ls,t,tIn,tOut,col='#fff'){if(t<tIn)return;x.save();x.font=`${sz}px Georgia`;x.fillStyle=col;x.textAlign='left';
+  const ws=[...str].map(c=>x.measureText(c).width),W=ws.reduce((a,b)=>a+b,0)+ls*(ws.length-1);let px=X-W/2;
+  [...str].forEach((c,i)=>{const a=cl((t-tIn-i*55)/200)*(tOut==null?1:1-cl((t-tOut-i*45)/170));if(a>0){x.globalAlpha=a;x.fillText(c,px,Y)}px+=ws[i]+ls});x.restore()}
+function flashFx(x,X,Y,r,q,now,seed){if(q<0||q>1)return;x.save();
+  const b=x.createRadialGradient(X,Y,0,X,Y,r*2.1);b.addColorStop(0,`rgba(255,255,255,${.95*(1-q)})`);b.addColorStop(.45,`rgba(255,250,240,${.35*(1-q)})`);b.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=b;x.beginPath();x.arc(X,Y,r*2.1,0,7);x.fill();
+  const R=r*(1.35+1.1*easeO(q)),a=Math.pow(1-q,1.6)*.6;x.strokeStyle=`rgba(255,255,255,${a})`;x.lineWidth=1.2;x.beginPath();x.arc(X,Y,R,0,7);x.stroke();
+  x.lineWidth=1.5;for(let i=0;i<5;i++){const an=seed+i*2*Math.PI/5+(i%2?.35:0)+q*.9,r0=R*(.88+.04*(i%2)),r1=R*(1.06+.05*(i%3));x.beginPath();x.moveTo(X+Math.cos(an)*r0,Y+Math.sin(an)*r0);x.lineTo(X+Math.cos(an)*r1,Y+Math.sin(an)*r1);x.stroke()}
+  for(let i=0;i<12;i++){const an=seed*3+i*2.39,d=r*(1.1+2.2*easeO(q)*(.6+.4*((i*7)%5)/4));x.fillStyle=`rgba(255,255,255,${(1-q)*.8})`;x.beginPath();x.arc(X+Math.cos(an)*d,Y+Math.sin(an)*d,1.1,0,7);x.fill()}x.restore()}
+function whiteFx(x,X,Y,r,w){if(w<=0)return;x.save();x.globalAlpha=w;const g=x.createRadialGradient(X,Y,0,X,Y,r*1.05);g.addColorStop(0,'#fff');g.addColorStop(.8,'#fff');g.addColorStop(1,'rgba(255,255,255,.6)');x.fillStyle=g;x.beginPath();x.arc(X,Y,r*1.02,0,7);x.fill();x.restore()}
+function vName(k){if(!VOX||!AC)return;if(AC.state==='suspended')AC.resume();loadV(VOICE+'/name_'+k).then(b=>{if(!b)return;const s=AC.createBufferSource();s.buffer=b;s.connect(AC.destination);s.start()})}
+const vKey=n=>String(n).toLowerCase().replace(/[^a-z]+/g,'_');
+// kierunki wlotu bliźniaka (kąt, z którego nadlatuje) — jak w referencji: prawo, lewo, dół-lewo, dół-prawo, góra-prawo, góra
+const INDIRS=[-.25,Math.PI+.1,Math.PI*.78,Math.PI*.22,-Math.PI*.3,-Math.PI*.62];
 function playIntro(ci){return new Promise(res=>{const{o,x,w,h}=introBase(),C=CIRC[ci];$('skip').style.display='block';$('finB').style.display='none';
-  const t0=performance.now(),ST=1150,steps=6,T1=1100,total=T1+steps*ST+1800;let done=false,ls=-1;
+  const t0=performance.now(),r=Math.min(w*.079,48),cx=w/2,cy=h*.56,NY=h*.73,F=k=>2200+k*1160,TF=F(5),END=12000;let done=false;const hit={};
   const fin=()=>{if(done)return;done=true;o.style.display='none';res()};$('skip').onclick=fin;
+  const once=(k,fn)=>{if(!hit[k]){hit[k]=1;fn()}};
+  // pozycja elementu głównego: drobny dryf po każdym połączeniu w stronę pędu bliźniaka
+  const pos=[[0,0]];for(let k=0;k<6;k++){const a=INDIRS[k]+Math.PI,p=pos[k];pos.push([Math.max(-r,Math.min(r,p[0]+Math.cos(a)*r*.35)),Math.max(-r*.6,Math.min(r*.6,p[1]+Math.sin(a)*r*.25))])}
+  const P=(k,t)=>{const q=k?easeO(cl((t-F(k-1))/900)):1,a=pos[k-1]||pos[0],b=pos[k];return[cx+a[0]+(b[0]-a[0])*q,cy+a[1]+(b[1]-a[1])*q]};
   function f(now){if(done)return;const t=now-t0;introBg(x,w,h,C,now);
-    const ta=Math.min(1,t/600);txt(x,'CIRCLE '+C.id,w/2,h*.15,13,'#d9ccff',ta*.8,6);txt(x,C.name,w/2,h*.15+40,34,'#f3d79a',ta,10);txt(x,C.sub,w/2,h*.15+68,15,'#d9ccff',ta*.75,0,1);
-    const cy=h*.47,r=Math.min(w*.1,44);let cur=1,label='',sub='';
-    if(t<T1){drawEl(x,w/2,cy,r,1,Math.min(1,t/500),now,ci);label=nm(1,ci);sub='the first matter of the circle'}
-    else if(t<T1+steps*ST){const s=Math.floor((t-T1)/ST),p=((t-T1)-s*ST)/ST,lv=s+1;
-      if(p<.55){const q=ease(p/.55),dx=(1-q)*r*2.7;drawEl(x,w/2-dx,cy,r,lv,1,now,ci);drawEl(x,w/2+dx,cy,r,lv,1,now,ci);label='2 × '+nm(lv,ci);cur=lv}
-      else{const q=(p-.55)/.45;if(ls!==s){ls=s;tone(196*Math.pow(2,(lv+1)/5),.4,.06)}
-        x.save();x.globalAlpha=(1-q)*.8;x.strokeStyle=CIRC[ci].el[lv][1];x.lineWidth=2;x.beginPath();x.arc(w/2,cy,r*(1+q*1.8),0,7);x.stroke();x.restore();
-        drawEl(x,w/2,cy,r*(1+.25*Math.sin(q*Math.PI)),lv+1,1,now,ci);label=nm(lv+1,ci);cur=lv+1}}
-    else{const q=Math.min(1,(t-T1-steps*ST)/700);if(ls!==99){ls=99;tone(130.8,1.6,.07);tone(261.6,1.6,.05)}drawEl(x,w/2,cy,r*(1+.35*ease(q)),7,1,now,ci);label=nm(7,ci);sub='trophy of the circle';cur=7}
-    txt(x,label,w/2,cy+r*1.9+18,20,'#fff',1,2);if(sub)txt(x,sub,w/2,cy+r*1.9+42,13,'#d9ccff',.7,0,1);
-    const sz=Math.min(38,(w-60)/7),gap=4,x0=w/2-(7*sz+6*gap)/2;for(let i=0;i<7;i++){x.save();x.globalAlpha=i<cur?1:.15;drawEl(x,x0+sz/2+i*(sz+gap),h*.76,sz*.42,i+1,1,now,ci);x.restore()}
-    if(t>total)return fin();requestAnimationFrame(f)}
+    const ta=Math.min(1,t/600);txt(x,'CIRCLE '+C.id,w/2,h*.145,12,'#f3d79a',ta*.8,5);txt(x,C.name,w/2,h*.18+6,32,'#f3d79a',ta,9);txt(x,C.sub,w/2,h*.22,13,'#d9ccff',ta*.75,0,1);
+    if(t<F(0)-80){// 1. element: wlot od dołu, wyhamowanie
+      const q=easeO(cl((t-300)/700));if(t>300){const Y=h+r*1.5+(cy-h-r*1.5)*q,X=cx-r*.9*(1-q);drawEl(x,X,Y,r,1,1,now,ci)}
+      once('n1',()=>{});if(t>1150)once('v1',()=>vName(vKey(nm(1,ci))))}
+    let k=0;while(k<6&&t>=F(k)-80)k++;// k = liczba dokonanych połączeń
+    if(t>=F(0)-480&&t<TF-80){// bliźniak w locie
+      const j=CIRC.length&&(()=>{for(let i=0;i<6;i++)if(t>=F(i)-480&&t<F(i)-80)return i;return -1})();
+      const lvNow=Math.max(1,k+(t<F(0)-80?0:1)),[mx,my]=k?P(k,t):[cx,cy];
+      if(k>=1||t>=F(0)-80)drawEl(x,mx,my,r,k+1,1,now,ci);
+      if(j>=0){const q=easeO(cl((t-(F(j)-480))/400)),a=INDIRS[j],D=Math.hypot(w,h)*.62,[tx,ty]=j?P(j,F(j)):[cx,cy];
+        const sx=tx+Math.cos(a)*D,sy=ty+Math.sin(a)*D,ex=tx+Math.cos(a)*r*.95,ey=ty+Math.sin(a)*r*.95;drawEl(x,sx+(ex-sx)*q,sy+(ey-sy)*q,r,j+1,1,now,ci)}
+      else if(!k&&t<F(0)-80){} }
+    // efekty połączeń
+    for(let i=0;i<6;i++){const tq=(t-F(i))/800;if(tq>=-.05&&tq<1){const[X,Y]=i?P(i+1,t):P(1,t);
+      once('f'+i,()=>{tone(196*Math.pow(2,(i+2)/5),.5,.06);if(i<5)setTimeout(()=>vName(vKey(nm(i+2,ci))),160)});
+      if(i<5){whiteFx(x,X,Y,r*(1+.12*Math.sin(cl(tq*2)*Math.PI)),1-cl((tq-.08)/.6));flashFx(x,X,Y,r,cl(tq),now,i*1.7)}}}
+    // trofeum: błysk, opadanie i kurczenie, wzniesienie i wzrost
+    if(t>=TF-80){const[X0,Y0]=P(5,TF),q1=cl((t-TF)/900),q2=easeO(cl((t-TF-900)/750));
+      const X=X0+(cx-X0)*q2,Y=Y0+h*.09*easeO(q1)*(1-q2)+(cy-Y0)*q2,R=r*(1+.12*Math.sin(cl(q1*3)*Math.PI))*(1-.32*easeO(q1))*(1-q2)+r*2.1*q2;
+      if(q2>0){x.save();const g=x.createRadialGradient(X,Y,R*.8,X,Y,R*1.9);g.addColorStop(0,'rgba(190,175,255,.35)');g.addColorStop(1,'rgba(0,0,0,0)');x.globalAlpha=q2;x.fillStyle=g;x.beginPath();x.arc(X,Y,R*1.9,0,7);x.fill();x.restore()}
+      drawEl(x,X,Y,R,7,1,now,ci);whiteFx(x,X,Y,R,1-cl((t-TF)/700));flashFx(x,X,Y,r*1.1,cl((t-TF)/1000),now,9.1);
+      once('tr',()=>{tone(130.8,1.6,.07);tone(196,1.6,.05)});if(t>TF+1100)once('vt',()=>{tone(261.6,1.8,.05);vName(vKey(nm(7,ci)))})}
+    // nazwy: litera po literze, stara gaśnie od lewej
+    for(let lv=1;lv<=7;lv++){const tin=lv===1?1150:lv===7?TF+1100:F(lv-2)+330,tout=lv===7?null:lv===1?F(0)+180:F(lv-1)+180;
+      nameFx(x,nm(lv,ci),w/2,lv===7?NY+4:NY,lv===7?24:19,lv===7?5:2.5,t,tin,tout)}
+    if(t>END)return fin();requestAnimationFrame(f)}
   requestAnimationFrame(f)})}
-function playFinale(){return new Promise(res=>{const{o,x,w,h}=introBase(),C={bg:['#2a1e08','#060402']};$('skip').style.display='none';$('finB').style.display='none';$('finNew').textContent='New game';
-  const t0=performance.now();let shown=false,sounded=false;celebrate('azoth');flush();
-  function f(now){const t=now-t0;introBg(x,w,h,C,now);const cx=w/2,cy=h*.42,r=Math.min(w*.11,46),R0=Math.min(w,h)*.28;
-    txt(x,'THE GREAT WORK',w/2,h*.12,14,'#f3d79a',Math.min(1,t/800),8);
-    if(t<2600){const q=ease(Math.max(0,Math.min(1,(t-600)/2000)));for(let i=0;i<3;i++){const a=-Math.PI/2+i*2*Math.PI/3+q*Math.PI;drawEl(x,cx+Math.cos(a)*R0*(1-q),cy+Math.sin(a)*R0*(1-q),r*(1-q*.4),REBIS,1,now,i)}}
-    else{if(!sounded){sounded=true;[0,1,2,3].forEach(i=>setTimeout(()=>tone(130.8*[1,1.5,2,3][i],2.4,.07),i*140));buzz([80,60,80,60,200])}
-      const q=Math.min(1,(t-2600)/1200);x.save();x.globalAlpha=Math.max(0,1-q)*.9;x.fillStyle='#fff6d8';x.beginPath();x.arc(cx,cy,Math.max(w,h)*q,0,7);x.fill();x.restore();
-      drawEl(x,cx,cy,r*(.6+.9*ease(q)),99,1,now);txt(x,'LAPIS PHILOSOPHORUM',w/2,cy+r*2.2+10,22,'#ffe9a8',q,5);txt(x,'The Philosopher\'s Stone',w/2,cy+r*2.2+38,15,'#f3d79a',q*.8,0,1);
-      if(q>=1&&!shown){shown=true;$('finT').innerHTML=`Score: ${score}<br>Record: ${best}<br>Degree: ${RANKS[rankIdx].n} · Trinities: ${trinity}`;$('finB').style.display='flex'}}
-    if(o.style.display!=='none')requestAnimationFrame(f)}
-  $('finOuro').style.display='';$('finOuro').onclick=()=>{o.style.display='none';$('finOuro').style.display='none';res('ouro')};
-  $('finNew').onclick=()=>{o.style.display='none';$('finOuro').style.display='none';res();reset()};requestAnimationFrame(f)})}
-// ===== Rebis i Ostateczne Dzieło =====
-const REBT=['','The first stone of the Great Work is yours.<br>Two more await. The Work begins anew — from earth.','The second stone is yours.<br>One more awaits. Return to the earth once more.','Three stones gathered.<br>The Final Work awaits: bring them into the Athanor.'];
-function playRebis(n){return new Promise(res=>{const{o,x,w,h}=introBase(),C={bg:['#2a0f1c','#07040a']};$('skip').style.display='none';$('finB').style.display='none';
-  const t0=performance.now();let shown=false;
-  function f(now){const t=now-t0;introBg(x,w,h,C,now);const cx=w/2,cy=h*.38,r=Math.min(w*.13,54),q=ease(Math.min(1,t/1600));
-    txt(x,'THE GREAT WORK · '+n+' / 3',w/2,h*.1,13,'#f3d79a',Math.min(1,t/700),6);
-    x.save();x.globalAlpha=(1-q)*.8;x.strokeStyle='#ffd25a';x.lineWidth=2;x.beginPath();x.arc(cx,cy,r*(1+q*3),0,7);x.stroke();x.restore();
-    drawEl(x,cx,cy,r*(.4+.6*q),REBIS,1,now,n-1);txt(x,REB[n-1][0].toUpperCase(),w/2,cy+r*1.9+16,36,'#ffe9a8',q,10);txt(x,['the body','the soul','the spirit'][n-1]+' · stone '+n+' of the Great Work',w/2,cy+r*1.9+44,14,'#f3d79a',q*.8,0,1);
-    const sz=Math.min(46,w/7);for(let i=0;i<3;i++){x.save();x.globalAlpha=i<n?q:.15;drawEl(x,w/2+(i-1)*(sz*1.6),h*.66,sz*.42,REBIS,1,now,i);x.restore()}
-    if(q>=1&&!shown){shown=true;$('finT').innerHTML=REBT[n];$('finNew').textContent=n<3?'Begin anew':'Enter the Final Work';$('finB').style.display='flex';tone(130.8,1.6,.07);tone(196,1.6,.05)}
-    if(o.style.display!=='none')requestAnimationFrame(f)}
-  $('finNew').onclick=()=>{o.style.display='none';$('finNew').textContent='New game';res()};requestAnimationFrame(f)})}
+// Ostateczne Dzieło: trzy kamienie wlatują po kolei na wierzchołki Atanoru, potem zlewają się w Lapis Philosophorum
 function playOpusIntro(){return new Promise(res=>{const{o,x,w,h}=introBase(),C={bg:['#2a1e08','#060402']};$('skip').style.display='block';$('finB').style.display='none';
-  const t0=performance.now();let done=false;const fin=()=>{if(done)return;done=true;o.style.display='none';res()};$('skip').onclick=fin;
-  function f(now){if(done)return;const t=now-t0;introBg(x,w,h,C,now);const ta=Math.min(1,t/700),cx=w/2,cy=h*.47,R0=Math.min(w,h)*.22,r=Math.min(w*.08,34);
-    txt(x,'THE FINAL WORK',w/2,h*.13,30,'#f3d79a',ta,8);txt(x,'Magnum Opus',w/2,h*.13+30,15,'#d9ccff',ta*.75,0,1);
-    const pu=.5+.5*Math.sin(now/260);x.save();x.globalAlpha=.4+.4*pu;x.strokeStyle='#ffd25a';x.lineWidth=2;x.beginPath();for(let i=0;i<3;i++){const a=-Math.PI/2+i*2*Math.PI/3;x.lineTo(cx+Math.cos(a)*R0*.55,cy+Math.sin(a)*R0*.55)}x.closePath();x.stroke();x.restore();
-    const q=ease(Math.max(0,Math.min(1,(t-900)/2200)));for(let i=0;i<3;i++){const a=-Math.PI/2+i*2*Math.PI/3,d=R0*(1.6-1.05*q);drawEl(x,cx+Math.cos(a)*d,cy+Math.sin(a)*d,r,REBIS,1,now,i)}
-    txt(x,'Bring Sal, Sulphur and Mercurius into the Athanor.',w/2,h*.74,16,'#fff',Math.min(1,Math.max(0,(t-1200)/600)),1);
-    txt(x,'Elements of all three circles fall — only twins of one circle unite.',w/2,h*.74+24,13,'#d9ccff',Math.min(1,Math.max(0,(t-1600)/600))*.8,0,1);
-    txt(x,'A circle bearing a stone turns one step at a time.',w/2,h*.74+44,13,'#d9ccff',Math.min(1,Math.max(0,(t-2000)/600))*.8,0,1);
-    if(t>7000)return fin();requestAnimationFrame(f)}
+  const t0=performance.now(),r=Math.min(w*.079,48),cx=w/2,cy=h*.5,R0=r*2.1,NY=h*.73,A=[1400,2600,3800],M=5200,END=11500;let done=false;const hit={};
+  const fin=()=>{if(done)return;done=true;o.style.display='none';res()};$('skip').onclick=fin;const once=(k,fn)=>{if(!hit[k]){hit[k]=1;fn()}};
+  const V=[0,1,2].map(i=>{const a=-Math.PI/2+i*2*Math.PI/3;return[cx+Math.cos(a)*R0,cy+Math.sin(a)*R0]}),FROM=[Math.PI*.5,-.2,Math.PI+.2];
+  function f(now){if(done)return;const t=now-t0;introBg(x,w,h,C,now);const ta=Math.min(1,t/700);
+    txt(x,'THE FINAL WORK',w/2,h*.145,12,'#f3d79a',ta*.8,5);txt(x,'MAGNUM OPUS',w/2,h*.18+6,30,'#f3d79a',ta,8);txt(x,'body · soul · spirit',w/2,h*.22,13,'#d9ccff',ta*.75,0,1);
+    const pu=.5+.5*Math.sin(now/260);if(t<M+200){x.save();x.globalAlpha=(.25+.35*pu)*cl(t/900)*(1-cl((t-M)/200));x.strokeStyle='#ffd25a';x.lineWidth=2;x.beginPath();V.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();x.stroke();x.restore()}
+    const mq=easeI(cl((t-M+500)/500));
+    if(t<M+60)for(let i=0;i<3;i++){if(t<A[i]-700)continue;const q=easeO(cl((t-A[i]+700)/700)),a=FROM[i],D=Math.hypot(w,h)*.6,[vx,vy]=V[i];
+      let X=vx+Math.cos(a)*D*(1-q),Y=vy+Math.sin(a)*D*(1-q);X+=(cx-X)*mq;Y+=(cy-Y)*mq;drawEl(x,X,Y,r*(1-.2*mq),REBIS,1,now,i);
+      if(t>A[i])once('v'+i,()=>{tone(392*[1,1.26,1.5][i],.5,.05);vName(vKey(REB[i][0]))})}
+    for(let i=0;i<3;i++)nameFx(x,REB[i][0],w/2,NY,19,2.5,t,A[i]+100,i<2?A[i+1]-250:M-350);
+    if(t>=M-60){const q2=easeO(cl((t-M-900)/750)),R=r*(.7+.1*Math.sin(cl((t-M)/400)*Math.PI))*(1-q2)+r*2.1*q2;
+      if(q2>0){x.save();const g=x.createRadialGradient(cx,cy,R*.8,cx,cy,R*1.9);g.addColorStop(0,'rgba(255,215,120,.4)');g.addColorStop(1,'rgba(0,0,0,0)');x.globalAlpha=q2;x.fillStyle=g;x.beginPath();x.arc(cx,cy,R*1.9,0,7);x.fill();x.restore()}
+      drawEl(x,cx,cy,R,99,1,now);whiteFx(x,cx,cy,R,1-cl((t-M)/800));flashFx(x,cx,cy,r*1.2,cl((t-M)/1100),now,4.2);
+      once('m',()=>{tone(130.8,2,.08);tone(196,2,.06)});if(t>M+1100)once('vl',()=>{tone(261.6,1.8,.05);vName('lapis_philosophorum')});
+      nameFx(x,AZOTH[0],w/2,NY+4,22,4,t,M+1100,null,'#ffe9a8');
+      txt(x,'Bring Sal, Sulphur and Mercurius into the Athanor.',w/2,h*.82,14,'#fff',cl((t-M-2200)/600),1);
+      txt(x,'Only twins of one circle unite · a circle bearing a stone turns one step.',w/2,h*.82+22,12,'#d9ccff',cl((t-M-2600)/600)*.8,0,1)}
+    if(t>END)return fin();requestAnimationFrame(f)}
   requestAnimationFrame(f)})}
 let bT;function banner(t,s,dur=1600){const b=$('banner');b.innerHTML=t+(s?'<small>'+s+'</small>':'');b.style.opacity=1;clearTimeout(bT);bT=setTimeout(()=>b.style.opacity=0,dur)}
 function addFloat(e,t){floats.push({x:e.x,y:e.y,t,t0:performance.now()})}
@@ -590,7 +611,7 @@ $('sNew').onclick=()=>{$('setM').style.display='none';if(over)reset();else if(!b
 $('again').onclick=reset;$('undo').onclick=()=>{undo();celebrate('undo')};$('ovUndo').onclick=()=>{undo();celebrate('over_undo')};
 $('cNo').onclick=()=>$('conf').style.display='none';$('cYes').onclick=()=>{$('conf').style.display='none';celebrate('restart');reset()};
 $('rank').onclick=showPath;$('ladder').onclick=showBook;$('bClose').onclick=()=>$('bookM').style.display='none';$('bPath').onclick=showPath;$('pBook').onclick=showBook;$('pClose').onclick=()=>$('pathM').style.display='none';
-const VER='0.19.0';
+const VER='0.20.0';
 addEventListener('resize',resize);
 {const TL=['S','M','L','XL','XXL'];
  function testUI(){$('tvm').className='g'+(VOICE==='m'?' on':'');$('tvf').className='g'+(VOICE==='f'?' on':'');
