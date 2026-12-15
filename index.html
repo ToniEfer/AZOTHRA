@@ -239,8 +239,7 @@ function runEv({id,d,t},first){const[,ti,su]=EV[id];const fill=x=>x.replace('{el
   if(t>=3){sflash=performance.now();sflashT=t;[0,1,2].forEach(i=>setTimeout(()=>tone(130.8*[1,1.5,2][i],1.6,.07),i*120));buzz(t>=4?[60,60,60,60,120]:[40,40,60])}
 }
 // pliki lektora, które istnieją (id: liczba wariantów); pełna lista kwestii: sound/MISTIC_lektor_kwestie.xlsx
-const VFILES={"start_first":2,"start":3,"trinity_first":1,"trinity":4,"trinity_node":3,"revelation":3,"chain2":2,"chain3":2,"chain4":1,"danger":3,"saved":3,"over":3,"over_best":2,
- "rank_adept":2,"rank_mistyk":1,"rank_wtajemniczony":1,"rank_mag":1,"rank_arcymistrz":1,"athanor":2,"rebis1":1,"rebis2":1,"rebis3":1,"opus_start":1,"azoth":1};
+const VFILES={"start_first":2,"start":3,"trinity_first":1,"trinity":4,"trinity_node":3,"revelation":3,"chain2":2,"chain3":2,"chain4":2,"danger":3,"saved":3,"over":3,"over_best":2,"rank_adept":2,"rank_mistyk":1,"rank_wtajemniczony":1,"rank_mag":1,"rank_arcymistrz":1,"athanor":2,"rebis1":1,"rebis2":1,"rebis3":1,"opus_start":1,"azoth":1,"restart":2,"over_near":3,"over_undo":2,"best_beaten":3,"essence":1,"eter_merge":2,"last_slot":2,"eclipse_warn":2,"decay_warn":2,"gift_swap":1,"gift_purge":1,"gift_hold":1,"gift_eter":1,"tip2":1,"tip3":1,"tip4":1,"need":1,"forge":2,"rite_done":2,"trophy_1":1,"trophy_2":1,"trophy_3":1,"arcana":2,"op1":1,"op2":1,"ouro":2};
 const VBUF={};
 function loadV(k){if(!VBUF[k])VBUF[k]=fetch(`voice/${k}.mp3`).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).catch(()=>null);return VBUF[k]}
 function preloadVoices(){if(!AC)return;Object.entries(VFILES).forEach(([id,n])=>{for(let i=1;i<=n;i++)loadV(VOICE+'/'+id+'_'+i)})}
@@ -651,7 +650,7 @@ $('sNew').onclick=()=>{$('setM').style.display='none';if(over)reset();else if(!b
 $('again').onclick=reset;$('undo').onclick=()=>{undo();celebrate('undo')};$('ovUndo').onclick=()=>{undo();celebrate('over_undo')};
 $('cNo').onclick=()=>$('conf').style.display='none';$('cYes').onclick=()=>{$('conf').style.display='none';celebrate('restart');reset()};
 $('rank').onclick=showPath;$('ladder').onclick=showBook;$('bClose').onclick=()=>$('bookM').style.display='none';$('bPath').onclick=showPath;$('pBook').onclick=showBook;$('pClose').onclick=()=>$('pathM').style.display='none';
-const VER='0.22.0';
+const VER='0.22.1';
 addEventListener('resize',resize);
 {const TL=['S','M','L','XL','XXL'];
  function testUI(){$('tvm').className='g'+(VOICE==='m'?' on':'');$('tvf').className='g'+(VOICE==='f'?' on':'');
