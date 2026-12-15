@@ -64,6 +64,11 @@ html,body{height:100%;overscroll-behavior:none;-webkit-touch-callout:none;backgr
 .bh{font-weight:normal;color:#f3d79a;letter-spacing:.2em;font-size:13px;margin:10px 0 2px;text-align:left}.bh small{display:block;letter-spacing:.05em;opacity:.6;font-style:italic;font-size:11px}
 #ladder canvas.tro{opacity:.12}#ladder canvas.tro.lit{opacity:1}
 #hint{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 64px);text-align:center;font-size:11px;opacity:.7;letter-spacing:.06em;pointer-events:none}#hint .s1{color:#f3b36a}#hint .s2{color:#ff6b6b}
+#title{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#1d1236 0,#07050d 72%);transition:opacity .6s}#title.out{opacity:0;pointer-events:none}
+#emb{width:min(58vw,250px);height:auto;margin-bottom:22px;animation:embR 120s linear infinite}@keyframes embR{to{transform:rotate(360deg)}}#emb circle.r{animation:embP 5s ease-in-out infinite}@keyframes embP{50%{opacity:.6}}
+#title h1{font-weight:normal;letter-spacing:.42em;margin:0 0 0 .42em;font-size:34px;color:#f3d79a}#title .sub{font-style:italic;opacity:.65;margin:6px 0 30px;font-size:14px}
+#tBest{font-size:11px;letter-spacing:.25em;opacity:.8;margin:0 0 8px;text-align:center}#tBest b{display:block;font-size:24px;color:#fff;letter-spacing:.08em;font-weight:normal;margin-top:4px}#tSave{font-size:12px;font-style:italic;opacity:.55;margin:0 0 22px;min-height:1em}
+#tStart{padding:12px 46px;font-size:17px;animation:tPulse 2.6s ease-in-out infinite}@keyframes tPulse{50%{box-shadow:0 0 24px rgba(243,215,154,.45)}}
 </style>
 </head>
 <body>
@@ -87,6 +92,9 @@ html,body{height:100%;overscroll-behavior:none;-webkit-touch-callout:none;backgr
 <div class="modal" id="setM"><button id="sClose" aria-label="Close"><svg viewBox="0 0 24 24" width="26" height="26" stroke="currentColor" stroke-width="1.6" fill="none"><path d="M5 5l14 14M19 5L5 19"/></svg></button><h2 style="font-size:28px;letter-spacing:.35em">AZOTHRA</h2><p style="opacity:.7;font-style:italic;margin-top:-6px">The Essence of Transformation</p>
 <div class="srow"><span>Sound</span><button class="g" id="sSfx"></button></div><div class="srow"><span>Voice</span><button class="g" id="sVoice"></button></div>
 <button class="btn" id="sNew">New game</button><button class="btn" id="upd" style="display:none">Update available · reload</button><p id="sVer" style="position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);opacity:.5;font-size:12px;letter-spacing:.15em"></p></div>
+<div id="title"><svg id="emb" viewBox="0 0 200 200" aria-hidden="true"><defs><filter id="eg" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<path d="M100 70L65 130H135Z" fill="none" stroke="#f3d79a" stroke-width=".8" stroke-dasharray="2 4" opacity=".5"/><g fill="none" stroke-width="5" filter="url(#eg)"><circle class="r" cx="100" cy="70" r="49" stroke="#f3d79a"/><circle class="r" cx="65" cy="130" r="49" stroke="#6fe0c8" style="animation-delay:-1.7s"/><circle class="r" cx="135" cy="130" r="49" stroke="#b77cff" style="animation-delay:-3.4s"/></g><circle cx="100" cy="110" r="7" fill="#fff" filter="url(#eg)"/></svg>
+<h1>AZOTHRA</h1><p class="sub">The Essence of Transformation</p><p id="tBest"></p><p id="tSave"></p><button class="btn" id="tStart">START</button></div>
 <script>
 'use strict';
 // ===== Dane =====
@@ -130,7 +138,7 @@ const heavy=r=>opus&&rings[r].slots.some(n=>board[n]&&board[n].lv===REBIS);const
 // Arkana: bierne bonusy wybierane po ukończeniu kręgu
 const ARC={mag:['I','The Magician','Azoth capacity +1'],emp:['III','The Empress','+1 Azoth at the start of every circle'],her:['IX','The Hermit','fewer elements arrive'],whe:['X','Wheel of Fortune','Caput Mortuum appears half as often'],
  tem:['XIV','Temperance','Eclipses last 1 move less'],sta:['XVII','The Star','the Rite costs no Azoth'],sun:['XIX','The Sun','crucible unions score ×3'],tow:['XVI','The Tower','+2 Azoth now']};
-function chooseArcana(){return new Promise(res=>{const pool=Object.keys(ARC).filter(k=>k==='tow'||!arc[k]).sort(()=>Math.random()-.5).slice(0,3);
+function chooseArcana(){voice('arcana',3);return new Promise(res=>{const pool=Object.keys(ARC).filter(k=>k==='tow'||!arc[k]).sort(()=>Math.random()-.5).slice(0,3);
   const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:60;background:rgba(7,5,13,.95);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px';
   o.innerHTML='<h2 style="color:#f3d79a;letter-spacing:.2em;font-weight:normal;font-size:17px;text-align:center;margin:0 0 8px">CHOOSE AN ARCANUM</h2>';
   pool.forEach(k=>{const b=document.createElement('button');b.className='btn';b.style.cssText='width:min(320px,86vw);padding:12px 14px;line-height:1.35;text-align:center';b.innerHTML=`<b>${ARC[k][0]} · ${ARC[k][1]}</b><br><small style="opacity:.8">${ARC[k][2]}</small>`;
@@ -156,7 +164,7 @@ const OPUS={p:[.45,.85,1],x0:.5,x1:.8,ramp:30,aw:.3,rs:.5,slag:.12,ecl:10,el:2,s
 let DIFF=[{p:[.5,.9,1],x0:1,x1:1.6,ramp:40,aw:.3,rs:.4,slag:0,ecl:0,el:0,st:5},{p:[.6,.9,1],x0:1.4,x1:2.1,ramp:60,aw:.5,rs:.25,slag:.2,ecl:0,el:2,st:7},{p:[.55,.85,1],x0:1.6,x1:2.4,ramp:100,aw:.6,rs:.15,slag:.3,ecl:8,el:3,st:9}];
 const ECL=()=>opus?OPUS.ecl:DIFF[circ].ecl||(rebis>=1||cyc?12:0);
 function gen(){let r=Math.random();if(ent>=70)r*=.7;const p=opus?OPUS.p:DIFF[circ].p;for(let i=0;i<p.length;i++)if(r<p[i])return i+1;return 1}
-function reset(){clearSave();board=Array(N).fill(null);score=0;hi=1;rankIdx=0;ess=0;rebis=0;opus=false;qci=[];arc={};cyc=0;
+function reset(){clearSave();VSEEN={};dangerSaid=false;board=Array(N).fill(null);score=0;hi=1;rankIdx=0;ess=0;rebis=0;opus=false;qci=[];arc={};cyc=0;
   hist=[];trinity=0;drought=0;dangerOn=false;beat=false;bestAtStart=best;scoreHit=new Set();pend=[];holdNext=false;mode=null;swapA=null;busy=false;over=false;uid=0;floats=[];
   circ=0;trophies=0;trophyAt=null;
   document.getElementById('over').style.display='none';busy=true;
@@ -224,20 +232,36 @@ let pend=[],VOICE='m',lastVoice=-1e9,sflash=0,sflashT=0,drought=0,dangerOn=false
 try{VOICE=localStorage.getItem('azothra_voice')||'m'}catch(e){}
 function celebrate(id,d={}){if(!EV[id])return;pend.push({id,d,t:EV[id][0]});if(!busy)flush()}
 function flush(){if(!pend.length)return;pend.sort((a,b)=>b.t-a.t);const top=pend[0],seq=[top,...pend.slice(1).filter(e=>e.t>=3)];pend=[];
-  seq.forEach((e,i)=>setTimeout(()=>runEv(e,i===0),i*1500));setTimeout(()=>voice(top.id,top.t),(seq.length-1)*1500+350)}
+  seq.forEach((e,i)=>setTimeout(()=>runEv(e,i===0),i*1500));setTimeout(()=>voice(top.id,top.t,top.d),(seq.length-1)*1500+350)}
 function runEv({id,d,t},first){const[,ti,su]=EV[id];const fill=x=>x.replace('{el}',d.el||'').replace('{c}',d.c||'');
   if(t>=1&&ti)banner(fill(ti),fill(su),t>=3?2600:1600);
   if(t>=2)flash=performance.now();
   if(t>=3){sflash=performance.now();sflashT=t;[0,1,2].forEach(i=>setTimeout(()=>tone(130.8*[1,1.5,2][i],1.6,.07),i*120));buzz(t>=4?[60,60,60,60,120]:[40,40,60])}
 }
-const VFILES={"chain2":2,"chain3":2,"chain4":1,"danger":3,"over":3,"over_best":2,"rank_adept":2,"rank_arcymistrz":1,"rank_mag":1,"rank_mistyk":1,"rank_wtajemniczony":1,"revelation":3,"saved":3,"start":3,"start_first":2,"trinity":4,"trinity_first":1,"trinity_node":3,"athanor":2,"rebis2":1,"rebis3":1,"opus_start":1};
+// pliki lektora, które istnieją (id: liczba wariantów); pełna lista kwestii: sound/MISTIC_lektor_kwestie.xlsx
+const VFILES={"start_first":2,"start":3,"trinity_first":1,"trinity":4,"trinity_node":3,"revelation":3,"chain2":2,"chain3":2,"chain4":1,"danger":3,"saved":3,"over":3,"over_best":2,
+ "rank_adept":2,"rank_mistyk":1,"rank_wtajemniczony":1,"rank_mag":1,"rank_arcymistrz":1,"athanor":2,"rebis1":1,"rebis2":1,"rebis3":1,"opus_start":1,"azoth":1};
 const VBUF={};
-function loadV(k){if(!VBUF[k])VBUF[k]=fetch(`voice/${k}.mp3`).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).catch(()=>{delete VBUF[k];return null});return VBUF[k]}
+function loadV(k){if(!VBUF[k])VBUF[k]=fetch(`voice/${k}.mp3`).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).catch(()=>null);return VBUF[k]}
 function preloadVoices(){if(!AC)return;Object.entries(VFILES).forEach(([id,n])=>{for(let i=1;i<=n;i++)loadV(VOICE+'/'+id+'_'+i)})}
 const VALIAS={rite:'athanor'};
-function voice(id,t){id=VALIAS[id]||id;const n=VFILES[id]||0;if(!n||!VOX||!AC)return;const now=performance.now();if(t<3&&now-lastVoice<4000)return;lastVoice=now;
-  if(AC.state==='suspended')AC.resume();
-  loadV(VOICE+'/'+id+'_'+(1+(Math.random()*n|0))).then(buf=>{if(!buf)return;const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=1;s.buffer=buf;s.connect(g).connect(AC.destination);s.start()})}
+// Reguły lektora: [szansa, odstęp własny w s, limit na partię]. Brak reguły = mówi zawsze (wydarzenia rzadkie i ważne).
+const VR={trinity:[.35,40],trinity_node:[.6,40],chain2:[.15,60],chain3:[.5,45],chain4:[1,30],eter_merge:[.5,90,3],danger:[1,60],last_slot:[1,60],
+ best_beaten:[1,0,1],over_undo:[.5,0],restart:[.6,0],athanor:[0,0],rite_done:[.5,0],eclipse_warn:[.3,120],decay_warn:[.3,120],essence:[1,0,1],
+ gift_swap:[1,0,1],gift_purge:[1,0,1],gift_hold:[1,0,1],gift_eter:[1,0,1],revelation:[1,0]};
+const FIRSTC=new Set(['trinity','athanor','eclipse_warn','decay_warn']);// pierwsze wystąpienie w kręgu: zawsze
+let VSEEN={},VLAST={},VBAG={},dangerSaid=false;
+// losowanie bez powtórzeń (worek); nowy worek nie zaczyna się od ostatnio użytego wariantu
+function vPick(id,n){let b=VBAG[id];if(!b||!b.length){b=VBAG[id]=[...Array(n).keys()].sort(()=>Math.random()-.5);if(n>1&&b[0]===VLAST['_'+id])b.push(b.shift())}const k=b.shift();VLAST['_'+id]=k;return k+1}
+function vPlay(k){if(AC.state==='suspended')AC.resume();loadV(k).then(buf=>{if(!buf)return;const s=AC.createBufferSource();s.buffer=buf;s.connect(AC.destination);s.start()})}
+function voice(id,t,d){if(!VOX||!AC)return;const now=performance.now();
+  if(id.startsWith('discover_')){if(d&&d.el&&now-lastVoice>7000){lastVoice=now;vName(vKey(d.el))}return}// odkrycie: lektor wymawia nazwę
+  id=VALIAS[id]||id;const n=VFILES[id]||0;if(!n)return;const r=VR[id],kc=id+':'+circ;
+  if(id==='saved'&&!dangerSaid)return;
+  if(!(FIRSTC.has(id)&&!VSEEN[kc])&&r){if(r[2]&&(VSEEN[id]||0)>=r[2])return;if(now-(VLAST[id]||-1e9)<r[1]*1e3)return;if(Math.random()>=r[0])return}
+  if(t<3&&now-lastVoice<7000)return;
+  VSEEN[id]=(VSEEN[id]||0)+1;VSEEN[kc]=1;VLAST[id]=now;lastVoice=now;if(id==='danger'||id==='last_slot')dangerSaid=true;if(id==='saved')dangerSaid=false;
+  vPlay(VOICE+'/'+id+'_'+vPick(id,n))}
 // ===== Entropia 0–100 =====
 function calcEnt(){const em=board.filter(x=>!x).length,sl=board.filter(x=>x&&x.lv===SLAG).length;
   ent=Math.round(Math.max(0,Math.min(100,60*(1-em/N)+25*Math.min(1,drought/6)+15*Math.min(1,sl/6)+entB)))}
@@ -627,7 +651,7 @@ $('sNew').onclick=()=>{$('setM').style.display='none';if(over)reset();else if(!b
 $('again').onclick=reset;$('undo').onclick=()=>{undo();celebrate('undo')};$('ovUndo').onclick=()=>{undo();celebrate('over_undo')};
 $('cNo').onclick=()=>$('conf').style.display='none';$('cYes').onclick=()=>{$('conf').style.display='none';celebrate('restart');reset()};
 $('rank').onclick=showPath;$('ladder').onclick=showBook;$('bClose').onclick=()=>$('bookM').style.display='none';$('bPath').onclick=showPath;$('pBook').onclick=showBook;$('pClose').onclick=()=>$('pathM').style.display='none';
-const VER='0.21.0';
+const VER='0.22.0';
 addEventListener('resize',resize);
 {const TL=['S','M','L','XL','XXL'];
  function testUI(){$('tvm').className='g'+(VOICE==='m'?' on':'');$('tvf').className='g'+(VOICE==='f'?' on':'');
@@ -645,7 +669,11 @@ const APP_VERSION=VER;
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{});
   const chk=()=>fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(v=>{if(v.version!==APP_VERSION){$('upd').style.display='block';$('gdot').style.display='block';$('sVer').textContent='version '+VER+' · new: '+v.version}}).catch(()=>{});
   chk();setInterval(chk,15*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});
-  $('upd').onclick=async()=>{try{const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)await r.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.reload()}}resize();if(!loadGame())reset();requestAnimationFrame(frame);
+  $('upd').onclick=async()=>{try{const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)await r.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.reload()}}resize();
+// ===== Plansza powitalna =====
+{let sv=null;try{sv=localStorage.getItem(SAVEK)}catch(e){}
+ $('tBest').innerHTML=best>0?'BEST<b>'+String(best).replace(/\B(?=(\d{3})+$)/g,' ')+'</b>':'';$('tSave').textContent=sv?'your Work awaits where you left it':'';
+ $('tStart').onclick=()=>{initAC();$('title').classList.add('out');setTimeout(()=>$('title').style.display='none',650);if(!loadGame())reset();requestAnimationFrame(frame)}}
 </script>
 </body>
 </html>
