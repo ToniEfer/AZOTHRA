@@ -69,6 +69,9 @@ html,body{height:100%;overscroll-behavior:none;-webkit-touch-callout:none;backgr
 #title h1{font-weight:normal;letter-spacing:.42em;margin:0 0 0 .42em;font-size:34px;color:#f3d79a}#title .sub{font-style:italic;opacity:.65;margin:6px 0 30px;font-size:14px}
 #tBest{font-size:11px;letter-spacing:.25em;opacity:.8;margin:0 0 8px;text-align:center}#tBest b{display:block;font-size:24px;color:#fff;letter-spacing:.08em;font-weight:normal;margin-top:4px}#tSave{font-size:12px;font-style:italic;opacity:.55;margin:0 0 22px;min-height:1em}
 #tStart{padding:12px 46px;font-size:17px;animation:tPulse 2.6s ease-in-out infinite}@keyframes tPulse{50%{box-shadow:0 0 24px rgba(243,215,154,.45)}}
+/* iOS / iPad: bez zaznaczania i podświetleń, większy interfejs na tabletach */
+body{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+.hud>*,.modal>*,#title>*,#banner,#intro>*,#over>*{zoom:var(--ui,1)}
 </style>
 </head>
 <body>
@@ -623,7 +626,8 @@ function frame(now){
 // ===== Sterowanie =====
 let drag=null;
 function toB(e){return[(e.clientX-OX)/S,(e.clientY-OY)/S]}
-function initAC(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});preloadVoices()}catch(_){}}else if(AC.state==='suspended')AC.resume()}
+function initAC(){if(!AC){try{if(navigator.audioSession)navigator.audioSession.type='playback';// iOS: dźwięk także przy wyciszonym przełączniku
+AC=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});preloadVoices()}catch(_){}}else if(AC.state==='suspended')AC.resume()}
 addEventListener('pointerdown',initAC,true);addEventListener('keydown',initAC,true);
 cv.addEventListener('pointerdown',e=>{
   const[x,y]=toB(e);
@@ -650,7 +654,7 @@ $('sNew').onclick=()=>{$('setM').style.display='none';if(over)reset();else if(!b
 $('again').onclick=reset;$('undo').onclick=()=>{undo();celebrate('undo')};$('ovUndo').onclick=()=>{undo();celebrate('over_undo')};
 $('cNo').onclick=()=>$('conf').style.display='none';$('cYes').onclick=()=>{$('conf').style.display='none';celebrate('restart');reset()};
 $('rank').onclick=showPath;$('ladder').onclick=showBook;$('bClose').onclick=()=>$('bookM').style.display='none';$('bPath').onclick=showPath;$('pBook').onclick=showBook;$('pClose').onclick=()=>$('pathM').style.display='none';
-const VER='0.22.1';
+const VER='0.23.0';
 addEventListener('resize',resize);
 {const TL=['S','M','L','XL','XXL'];
  function testUI(){$('tvm').className='g'+(VOICE==='m'?' on':'');$('tvf').className='g'+(VOICE==='f'?' on':'');
@@ -668,7 +672,12 @@ const APP_VERSION=VER;
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{});
   const chk=()=>fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(v=>{if(v.version!==APP_VERSION){$('upd').style.display='block';$('gdot').style.display='block';$('sVer').textContent='version '+VER+' · new: '+v.version}}).catch(()=>{});
   chk();setInterval(chk,15*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});
-  $('upd').onclick=async()=>{try{const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)await r.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.reload()}}resize();
+  $('upd').onclick=async()=>{try{const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)await r.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.reload()}}// skala interfejsu (iPad: większe napisy i przyciski)
+function uiScale(){const k=Math.max(1,Math.min(1.6,Math.min(innerWidth/400,innerHeight/860)));document.documentElement.style.setProperty('--ui',k.toFixed(3))}
+uiScale();addEventListener('resize',uiScale);
+// iOS: po powrocie z tła AudioContext bywa wstrzymany/przerwany — wznawiamy przy pierwszym dotyku
+addEventListener('pointerdown',()=>{if(AC&&AC.state!=='running')AC.resume()},{passive:true,capture:true});
+resize();
 // ===== Plansza powitalna =====
 {let sv=null;try{sv=localStorage.getItem(SAVEK)}catch(e){}
  $('tBest').innerHTML=best>0?'BEST<b>'+String(best).replace(/\B(?=(\d{3})+$)/g,' ')+'</b>':'';$('tSave').textContent=sv?'your Work awaits where you left it':'';
